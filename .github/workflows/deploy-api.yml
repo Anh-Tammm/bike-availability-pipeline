@@ -1,0 +1,76 @@
+name: Deploy API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false # never interrupt a deployment halfway
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity Federation
+
+env:
+  REGION: europe-west1
+  SERVICE: bike-api
+  IMAGE: europe-west1-docker.pkg.dev/bike-pipeline-514606/bike-pipeline/api
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: api/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Authenticate to Google Cloud (no key)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/134752961252/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: github-deployer@bike-pipeline-514606.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "${IMAGE}:${GITHUB_SHA}" -t "${IMAGE}:latest" api
+          docker push --all-tags "${IMAGE}"
+
+      - name: Deploy a candidate revision, with no traffic
+        run: |
+          gcloud run deploy "${SERVICE}" --region "${REGION}" --quiet \
+            --image "${IMAGE}:${GITHUB_SHA}" --no-traffic --tag candidate
+
+      - name: Smoke test the candidate (users still on the previous revision)
+        run: |
+          URL=$(gcloud run services describe "${SERVICE}" --region "${REGION}" --format='value(status.url)')
+          CANDIDATE="${URL/https:\/\//https://candidate---}"
+          curl --fail --silent --show-error --retry 3 --retry-all-errors "${CANDIDATE}/health"
+          curl --fail --silent --show-error "${CANDIDATE}/stations?focus_only=true&limit=1" > /dev/null
+          curl --fail --silent --show-error "${CANDIDATE}/stations/youbike_hsinchu:HSZ500401005/now" > /dev/null
+
+      - name: Promote the candidate to 100% of the traffic
+        run: gcloud run services update-traffic "${SERVICE}" --region "${REGION}" --to-tags candidate=100
