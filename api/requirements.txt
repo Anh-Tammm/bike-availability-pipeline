@@ -1,0 +1,5 @@
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+google-cloud-bigquery==3.47.1
+cachetools==8.0.5
+google-cloud-storage==3.17.3
