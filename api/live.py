@@ -101,6 +101,6 @@ class LiveSource:
 def get_live_source() -> LiveSource:
     return LiveSource(
         client=storage.Client(project=os.environ["GCP_PROJECT_ID"]),
-        bucket=os.environ["GCS_BUCKET"] + "-typo",
+        bucket=os.environ["GCS_BUCKET"],
         cache_ttl_s=int(os.environ.get("LIVE_CACHE_TTL_S", 60)),
     )
