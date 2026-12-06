@@ -3,9 +3,11 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query
+
+from live import FEEDS, LiveSource, get_live_source
 from models import DayType, Station, StationNow, StationOdds
 from repository import Repository, get_repository
-from live import FEEDS, LiveSource, get_live_source
+
 app = FastAPI(
     title="Bike Availability API",
     version="0.2.0",

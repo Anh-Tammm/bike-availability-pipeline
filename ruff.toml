@@ -10,4 +10,4 @@ select = ["E4", "E7", "E9", "F", "W", "I", "UP", "B", "BLE", "S110", "PLW1510"]
 
 [lint.isort]
 # Our own module, imported by the collectors: first-party, not third-party
-known-first-party = ["common"]
+known-first-party = ["common", "live", "main", "models", "repository"]

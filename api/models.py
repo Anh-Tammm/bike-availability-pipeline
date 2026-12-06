@@ -1,9 +1,9 @@
 """Response models: the API's public contract, validated by Pydantic."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from datetime import datetime
 
 DayType = Literal["weekday", "weekend"]
 
